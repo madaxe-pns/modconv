@@ -1,8 +1,8 @@
 /*
 
-   Atari YM Player 1.3
+   Atari YM Player 1.4
 	
-    (C) 2024 Penisoft
+    (C) 2026 Penisoft
 	
 */
 
@@ -77,7 +77,7 @@ unsigned char row;
 unsigned char oitavaay[AYNUNCANAIS];
 unsigned char canalinstay[AYNUNCANAIS];
 unsigned char volumeay[AYNUNCANAIS];
-unsigned char *patinfoay;
+unsigned char **patinfoay;
 unsigned char freqenbay=0;
 unsigned char noiseenbay=0;
 int factoray=1;
@@ -142,6 +142,8 @@ long *TOSVER=(long*)0x4F2UL;
 
 extern unsigned char freqoray[192];
 
+unsigned char old_maxpat;
+
 /* Definição dos Registos para cada Instrumento YM2149F */
 struct instregays
 {
@@ -183,6 +185,8 @@ void screenopen(void)
 	
 	int i;
 	
+	old_maxpat=1;
+	
 /*	appl_init();
 	aesversion=_GemParBlk.global[0];
 	appl_exit();
@@ -190,7 +194,11 @@ void screenopen(void)
 	Supexec((long (*)( ))(gettosver));
 */
 /*	Aloca a Memória para as Patterns */	
-	patinfoay=(unsigned char*)calloc(SIZEPATINFOAY,sizeof(char));
+	patinfoay=(unsigned char**)calloc(old_maxpat,sizeof(char*));
+	for (i=0; i<old_maxpat; i++)
+	{
+		patinfoay[i]=(unsigned char *)calloc(1,sizeof(char));
+	}
 			
 /*	Vai buscar o Physbase e o Logbase */
 	phscreen=Physbase();
@@ -220,7 +228,13 @@ void screenopen(void)
 void screenclose(void)
 {
 
+	int i;
+
 /*	Liberta a Memória Alocada */	
+	for (i=0; i<cabfileay.maxpat; i++)
+	{
+		free(patinfoay[i]);
+	}	
 	free(patinfoay);
 
 /* 	Volta para as Cores Antigas */
@@ -397,7 +411,7 @@ void mainloop(void)
 int lemusicaay(void)
 {
 
-/*	int i,s; */
+	int i;
 
 	/* Abre o Ficheiro para Leitura Binária */
 	fp=fopen(nomefileay,"rb");
@@ -422,16 +436,46 @@ int lemusicaay(void)
 		fclose(fp);
 		return(2);
 	}
-	
+			
 	/* Aloca a Nova Memória para as Patterns YM2149F */
-	patinfoay=(unsigned char*)realloc(patinfoay,SIZEPATINFOAY*cabfileay.maxpat);
-	
-	/* Informação das Patterns YM2149F */
-	if (fread(patinfoay,SIZEPATINFOAY*cabfileay.maxpat,1,fp)==0)
+	/* Liberta a Memória Antiga */
+	for (i=0; i<old_maxpat; i++)
 	{
-		sprintf(txtsts,"Erro ao Ler Musica YM2149F!\0");
+		free(patinfoay[i]);
+	}
+	free(patinfoay);
+	patinfoay = NULL;
+	
+	/* Aloca a Nova Memória */
+	patinfoay=(unsigned char**)calloc(cabfileay.maxpat,sizeof(char*));
+	if (patinfoay==NULL)
+	{
+		sprintf(txtsts,"Erro ao Alocar Memoria - Patterns YM2149F!\0");
 		fclose(fp);
-		return(2);
+		return(3);
+	}
+	for (i=0; i<cabfileay.maxpat; i++)
+	{
+		patinfoay[i]=(unsigned char*)calloc(SIZEPATINFOAY, sizeof(char));
+		if (patinfoay[i] == NULL)
+		{
+			sprintf(txtsts,"Erro ao Alocar Memoria - Pattern YM2149F!\0");
+			fclose(fp);
+			return(3);
+		}
+	}
+	
+	old_maxpat=cabfileay.maxpat;
+	
+	/* Informação das Patterns YM2149F */	
+	for (i=0; i<cabfileay.maxpat; i++)
+	{	
+		if (fread(patinfoay[i],SIZEPATINFOAY,1,fp)==0)
+		{
+			sprintf(txtsts,"Erro ao Ler Musica YM2149F!\0");
+			fclose(fp);
+			return(2);
+		}
 	}
 	
 	/* Informação dos Instrumentos YM2149F */
@@ -466,7 +510,7 @@ void printmenu(void)
     Goto_pos(0,0);
 	Paper(0);
     Ink(1);
-	printf("Atari YM Player 1.3");
+	printf("Atari YM Player 1.4");
 	
     Goto_pos(2,0);
 	Ink(2);
@@ -479,7 +523,7 @@ void printmenu(void)
 	
 	Goto_pos(25,0);
     Ink(1);
-	printf("(C) 2024 Penisoft / MadAxe");
+	printf("(C) 2026 Penisoft / MadAxe");
 	
 	
 	
@@ -521,23 +565,11 @@ void printdados(void)
 	Ink(3);
 	printf("Nome: ");
 	Ink(2);
-	printf("%s",cabfileay.nome);
-	
-	Goto_pos(9,0);
-	Ink(3);
-	printf("Posicoes: ");
-	Ink(2);
-	printf("%d",cabfileay.songlen);
-	
-	Goto_pos(10,0);
-	Ink(3);
-	printf("Patterns: ");
-	Ink(2);
-	printf("%d",cabfileay.maxpat);
-	
+	printf("%s",cabfileay.nome);	
+		
 	Goto_pos(25,0);
     Ink(1);
-	printf("(C) 2024 Penisoft / MadAxe");
+	printf("(C) 2026 Penisoft / MadAxe");
 	
 }
 
@@ -560,39 +592,51 @@ void carregapatay(void)
 	py=0;
 	
 	y=0;
-	for (i=pattern*SIZEPATINFOAY; i<((pattern*SIZEPATINFOAY)+SIZEPATINFOAY); i+=SIZEROWAY)
+	for (i=0; i<SIZEPATINFOAY; i+=SIZEROWAY)
 	{
 		x=0;
 		for(j=0; j<AYNUNCANAIS; j++)
 		{
 			
 			/* Byte 0,1,2 - Frequência, Oitava e Low Número do Instrumento */
-			aysamplenum[y][x]=(patinfoay[i+j+0] & 0xC0)>>6;
-			ayoct[y][x]=(patinfoay[i+j+0] & 0x30)>>4;
-			ayfreq[y][x]=(patinfoay[i+j+0] & 0X0F);
+			aysamplenum[y][x]=(patinfoay[pattern][i+j+0] & 0xC0)>>6;
+			ayoct[y][x]=(patinfoay[pattern][i+j+0] & 0x30)>>4;
+			ayfreq[y][x]=(patinfoay[pattern][i+j+0] & 0X0F);
 			
 			
 			/* Byte 3 - Hi Número do Instrumento e Número do Efeito */
 			switch (j)
 			{
-				case 0:hi=((patinfoay[i+3] & 0xC0)>>6);break;
-				case 1:hi=((patinfoay[i+3] & 0x30)>>4);break;
-				case 2:hi=((patinfoay[i+3] & 0x0C)>>2);break;
+				case 0:hi=((patinfoay[pattern][i+3] & 0xC0)>>6);break;
+				case 1:hi=((patinfoay[pattern][i+3] & 0x30)>>4);break;
+				case 2:hi=((patinfoay[pattern][i+3] & 0x0C)>>2);break;
 			}
 			
 			aysamplenum[y][x]=(hi<<2)+aysamplenum[y][x];
-			ayefectnum[y][x]=(patinfoay[i+3] & 0X03);
+			ayefectnum[y][x]=(patinfoay[pattern][i+3] & 0X03);
 		
 			if (ayefectnum[y][x] & 1)
 			{
 				ayefectnum[y][x]=1;
-				ayefectpar[y][x]=(patinfoay[i+3]>>1);
+				ayefectpar[y][x]=(patinfoay[pattern][i+3]>>1);
 			}
 		
 			x++;
 		}
 		y++;
 	}
+	
+	Goto_pos(10,0);
+	Ink(3);
+	printf("Posicoes: ");
+	Ink(2);
+	printf("%3d / %d  ", position,cabfileay.songlen);
+	
+	Goto_pos(11,0);
+	Ink(3);
+	printf("Patterns: ");
+	Ink(2);
+	printf("%3d / %d  ", pattern,cabfileay.maxpat);
 	
 }
 
