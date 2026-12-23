@@ -1,5 +1,5 @@
 /*
-/*  Mod Converter 1.7
+/*  Mod Converter 1.8
 /*	
 /*  Converte um ficheiro .Mod para:
 /*      AY-3-8912 / YM2149F - ZX Spectrum 128K, Atari ST
@@ -8,7 +8,7 @@
 /*
 /*  Para compilar: tcc -ml ModConv.c
 /*
-/*  (C) 2024 Penisoft / MadAxe
+/*  (C) 2026 Penisoft / MadAxe
 /*
 
 /* Includes */
@@ -399,7 +399,7 @@ char magicnum[5];
 	
 /* Informação das Patterns */
 int offs_patterns=1084;
-unsigned char *patinfo;
+unsigned char **patinfo;
 
 /* Informação das Rows */
 unsigned char hi,lo;
@@ -468,7 +468,7 @@ unsigned char cnlmodcnlfm[FMNUNCANAIS];
 unsigned char oitavafm;
 unsigned char freqfm;
 unsigned char volfm;
-unsigned char *patinfofm;
+unsigned char **patinfofm;
 
 /* Informação das Rows FM*/
 unsigned char fmefectnum[64][FMNUNCANAIS];
@@ -503,7 +503,7 @@ unsigned char oitavasa[SAANUNCANAIS];
 unsigned char canalinstsa[SAANUNCANAIS];
 unsigned char freqsa[SAANUNCANAIS];
 unsigned char volumesa[SAANUNCANAIS];
-unsigned char *patinfosa;
+unsigned char **patinfosa;
 unsigned char freqenbsa=0;
 unsigned char noiseenbsa=0;
 int factorsa=3;
@@ -544,7 +544,7 @@ unsigned char freqaycnv;
 unsigned char oitavaay[AYNUNCANAIS];
 unsigned char freqay[AYNUNCANAIS];
 unsigned char volumeay[AYNUNCANAIS];
-unsigned char *patinfoay;
+unsigned char **patinfoay;
 unsigned char freqenbay=0;
 unsigned char noiseenbay=0;
 int factoray=3;
@@ -694,9 +694,9 @@ int main(int argc, char *argv[])
 	{
 		clrscr();
 		textcolor(11);
-		cprintf("Mod Converter 1.7\r\n");
+		cprintf("Mod Converter 1.8\r\n");
 		textcolor(10);
-		cprintf("(C) 2024 Penisoft / MadAxe\r\n");
+		cprintf("(C) 2026 Penisoft / MadAxe\r\n");
 		textcolor(15);
 		cprintf("\nUtilizacao: ModConv NomeMusica.mod\n");
 		return(4);
@@ -704,7 +704,7 @@ int main(int argc, char *argv[])
 	
 	if (inicializa()!=0)
 	{
-		libertamem();
+		libertamem();		
 		return(1);
 	}
 
@@ -741,9 +741,9 @@ void screenclose(void)
 	clrscr();	
 	
 	textcolor(11);
-	cprintf("Mod Converter 1.7\r\n");
+	cprintf("Mod Converter 1.8\r\n");
 	textcolor(10);
-	cprintf("(C) 2024 Penisoft / MadAxe\r\n");
+	cprintf("(C) 2026 Penisoft / MadAxe\r\n");	
 	
 	_setcursortype(_NORMALCURSOR);
 	
@@ -755,12 +755,35 @@ void libertamem(void)
 	
 	int i;
 
-	/* Liberta a Memória Alocada */
+	/* Liberta a Memória Alocada das Patterns AY */
+	for (i=0; i<maxpat; i++)
+	{
+		free(patinfoay[i]);
+	}
 	free(patinfoay);
+	
+	/* Liberta a Memória Alocada das Patterns SAA1099 */
+	for (i=0; i<maxpat; i++)
+	{
+		free(patinfosa[i]);
+	}	
 	free(patinfosa);
+	
+	/* Liberta a Memória Alocada das Patterns FM */
+	for (i=0; i<maxpat; i++)
+	{
+		free(patinfofm[i]);
+	}
 	free(patinfofm);
+	
+	/* Liberta a Memória Alocada das Patterns do Módulo */
+	for (i=0; i<maxpat; i++)
+	{
+		free(patinfo[i]);
+	}
 	free(patinfo);
 	
+	/* Liberta a Memória Alocada dos Samples do Módulo */
 	for (i=0; i<31; i++)
 		if (tisample[i]) free(saminfo[i].data);
 	
@@ -777,9 +800,9 @@ int inicializa(void)
 	clrscr();
 	
 	textcolor(11);
-	cprintf("Mod Converter 1.7\r\n");
+	cprintf("Mod Converter 1.8\r\n");
 	textcolor(10);
-	cprintf("(C) 2024 Penisoft / MadAxe\r\n");
+	cprintf("(C) 2026 Penisoft / MadAxe\r\n");
 	cprintf("\r\n");
 	
 	textcolor(15);
@@ -805,7 +828,7 @@ int inicializa(void)
 		cprintf("%s\r\n",txtsts);
 		return(f);
 	}
-	
+		
 	/* Lê Instrumentos FM */
 	f=leinstfm();
 	if (f!=0)
@@ -837,7 +860,7 @@ int inicializa(void)
 		cprintf("%s\r\n",txtsts);
 		return(f);
 	}
-	
+			
 	/* Converte as Extensões dos Ficheiros */
 	splitfiles();
 
@@ -908,7 +931,7 @@ int inicializa(void)
 	resetsaminstay();
 	
 	/* Conversão Canais MOD -> Canais AY-3-8912 */
-	resetcnlmodcnlay();
+	resetcnlmodcnlay();	
 
 	return(0);
 	
@@ -1205,23 +1228,23 @@ void carregapat(void)
 
 	/* Percorre todas as Rows */
 	y=0;
-	for (i=pattern*SIZEPATINFOMOD; i<((pattern*SIZEPATINFOMOD)+SIZEPATINFOMOD); i+=SIZEROWMOD)
+	for (i=0; i<SIZEPATINFOMOD; i+=SIZEROWMOD)
 	{
 		/* Percorre os 4 Canais */
 		x=0;
 		for(j=0; j<SIZEROWMOD; j+=4)
 		{
-			hi=(patinfo[i+j+0] & 0xF0);
-			lo=(patinfo[i+j+0] & 0x0F);
+			hi=(patinfo[pattern][i+j+0] & 0xF0);
+			lo=(patinfo[pattern][i+j+0] & 0x0F);
 	
-			period[y][x]=(lo<<8)+patinfo[i+j+1];		/* Frequencia */
+			period[y][x]=(lo<<8)+patinfo[pattern][i+j+1];		/* Frequencia */
 			stpcpy(nota[y][x],convfrnt(period[y][x]));
 		
-			lo=(patinfo[i+j+2] & 0xF0)>>4;				/* Sample */
+			lo=(patinfo[pattern][i+j+2] & 0xF0)>>4;				/* Sample */
 			samplenum[y][x]=hi+lo;
 	
-			efectnum[y][x]=(patinfo[i+j+2] & 0x0F);		/* Número do Efeito */
-			efectpar[y][x]=patinfo[i+j+3];				/* Parâmetro do Efeito */
+			efectnum[y][x]=(patinfo[pattern][i+j+2] & 0x0F);		/* Número do Efeito */
+			efectpar[y][x]=patinfo[pattern][i+j+3];				/* Parâmetro do Efeito */
 						
 			x++;
 		}
@@ -1360,25 +1383,47 @@ int lemodulo(void)
 	free(fpdata);
 		
 	/* Aloca Memória para as Patterns */
-	patinfo=(char*)calloc(SIZEPATINFOMOD*maxpat,sizeof(char));
+	patinfo=(unsigned char**)calloc(maxpat,sizeof(char*));
 	if (patinfo==NULL)
 	{
-		sprintf(txtsts,"Erro ao Alocar Memoria - Patterns!\0");
+		sprintf(txtsts,"Erro ao Alocar Memoria - Patterns!\0");		
 		fclose(fp);
 		return(3);
+	}
+	
+	for (i=0; i<maxpat; i++)
+	{
+		patinfo[i]=(char*)calloc(SIZEPATINFOMOD, sizeof(char));
+		if (patinfo[i] == NULL)
+		{
+			sprintf(txtsts,"Erro ao Alocar Memoria - Pattern!\0");
+			fclose(fp);
+			return(3);
+		}
 	}
 	
 	/* Aloca Memória para as Patterns FM */
-	patinfofm=(char*)calloc(SIZEPATINFOFM*maxpat,sizeof(char));
+	patinfofm=(unsigned char**)calloc(maxpat,sizeof(char*));
 	if (patinfofm==NULL)
 	{
-		sprintf(txtsts,"Erro ao Alocar Memoria - Patterns FM!\0");
+		sprintf(txtsts,"Erro ao Alocar Memoria - Patterns FM!\0");		
 		fclose(fp);
 		return(3);
 	}
 	
+	for (i=0; i<maxpat; i++)
+	{
+		patinfofm[i]=(char*)calloc(SIZEPATINFOFM, sizeof(char));
+		if (patinfofm[i] == NULL)
+		{
+			sprintf(txtsts,"Erro ao Alocar Memoria - Pattern FM!\0");
+			fclose(fp);
+			return(3);
+		}
+	}
+	
 	/* Aloca Memória para as Patterns SAA1099 */
-	patinfosa=(char*)calloc(SIZEPATINFOSA*maxpat,sizeof(char));
+	patinfosa=(unsigned char**)calloc(maxpat,sizeof(char*));
 	if (patinfosa==NULL)
 	{
 		sprintf(txtsts,"Erro ao Alocar Memoria - Patterns SAA1099!\0");
@@ -1386,25 +1431,50 @@ int lemodulo(void)
 		return(3);
 	}
 	
+	for (i=0; i<maxpat; i++)
+	{
+		patinfosa[i]=(char*)calloc(SIZEPATINFOSA, sizeof(char));
+		if (patinfosa[i] == NULL)
+		{
+			sprintf(txtsts,"Erro ao Alocar Memoria - Pattern SAA1099!\0");
+			fclose(fp);
+			return(3);
+		}
+	}
+	
 	/* Aloca Memória para as Patterns AY-3-8912 */
-	patinfoay=(char*)calloc(SIZEPATINFOAY*maxpat,sizeof(char));
+	patinfoay=(unsigned char**)calloc(maxpat,sizeof(char*));
 	if (patinfoay==NULL)
 	{
 		sprintf(txtsts,"Erro ao Alocar Memoria - Patterns AY-3-8912!\0");
 		fclose(fp);
 		return(3);
 	}
-		
-	/* Lê as Patterns do Ficheiro */
-	if (fread(patinfo,SIZEPATINFOMOD*maxpat,1,fp)==0)
+	
+	for (i=0; i<maxpat; i++)
 	{
-		sprintf(txtsts,"Erro ao Ler Modulo - Patterns!\0");
-		fclose(fp);
-		return(2);
+		patinfoay[i]=(char*)calloc(SIZEPATINFOAY, sizeof(char));
+		if (patinfoay[i] == NULL)
+		{
+			sprintf(txtsts,"Erro ao Alocar Memoria - Pattern AY-3-8912!\0");
+			fclose(fp);
+			return(3);
+		}
+	}
+		
+	/* Lê as Patterns do Ficheiro */	
+	for (i=0; i<maxpat; i++)
+	{	
+		if (fread(patinfo[i],SIZEPATINFOMOD,1,fp)==0)
+		{
+			sprintf(txtsts,"Erro ao Ler Modulo - Patterns!\0");
+			fclose(fp);
+			return(2);
+		}
 	}
 	
 	/* Aloca Memória para os Samples */
-	for(i=0; i<31; i++)
+	for(i=0; i<31; i++)		
 		if (tisample[i])
 		{	
 			saminfo[i].data=(char*)calloc(saminfo[i].size,sizeof(char));
@@ -1417,7 +1487,7 @@ int lemodulo(void)
 		}
 		
 	/* Lê os Samples do Ficheiro */
-	for(i=0; i<31; i++)
+	for(i=0; i<31; i++)		
 		if (tisample[i])
 			if (fread(saminfo[i].data,1,saminfo[i].size,fp)==0)
 			{
@@ -1706,11 +1776,14 @@ int gravamusicafm(void)
 	}
 	
 	/* Informação das Patterns FM */
-	if (fwrite(patinfofm,SIZEPATINFOFM*maxpat,1,fp)==0)
-	{
-		sprintf(txtsts,"Erro ao Gravar Musica FM!\0");
-		fclose(fp);
-		return(2);
+	for (i=0; i<maxpat; i++)
+	{	
+		if (fwrite(patinfofm[i],SIZEPATINFOFM,1,fp)==0)
+		{
+			sprintf(txtsts,"Erro ao Gravar Musica FM!\0");
+			fclose(fp);
+			return(2);
+		}
 	}
 	
 	/* Informação dos Instrumentos FM */
@@ -1937,11 +2010,14 @@ int gravamusicasa(void)
 	}
 	
 	/* Informação das Patterns SAA1099 */
-	if (fwrite(patinfosa,SIZEPATINFOSA*maxpat,1,fp)==0)
-	{
-		sprintf(txtsts,"Erro ao Gravar Musica SAA1099!\0");
-		fclose(fp);
-		return(2);
+	for (i=0; i<maxpat; i++)
+	{	
+		if (fwrite(patinfosa[i],SIZEPATINFOSA,1,fp)==0)
+		{
+			sprintf(txtsts,"Erro ao Gravar Musica SAA1099!\0");
+			fclose(fp);
+			return(2);
+		}
 	}
 	
 	/* Informação dos Instrumentos SAA1099 */
@@ -2193,11 +2269,14 @@ int gravamusicaay(void)
 	}
 	
 	/* Informação das Patterns AY-3-8912 */
-	if (fwrite(patinfoay,SIZEPATINFOAY*maxpat,1,fp)==0)
-	{
-		sprintf(txtsts,"Erro ao Gravar Musica AY-3-8912!\0");
-		fclose(fp);
-		return(2);
+	for (i=0; i<maxpat; i++)
+	{	
+		if (fwrite(patinfoay[i],SIZEPATINFOAY,1,fp)==0)
+		{
+			sprintf(txtsts,"Erro ao Gravar Musica AY-3-8912!\0");
+			fclose(fp);
+			return(2);
+		}
 	}
 	
 	/* Informação dos Instrumentos AY-3-8912 */
@@ -3264,32 +3343,35 @@ void convertmodfm(void)
 	
 	unsigned char fmefect,fmfectpar,fmsam;
 	
-	memset(patinfofm,0,SIZEPATINFOFM*maxpat);
+	for (i=0; i<maxpat; i++)
+	{
+		memset(patinfofm[i],0,SIZEPATINFOFM);
+	}
 	
-	h=0;
 	/* Percorre por todas as Patterns */
 	for (pattern=0; pattern<maxpat; pattern++)
 	{
 		
 		/* Percorre as 64 Rows da respetiva Pattern */
+		h=0;
 		y=0;
-		for (i=pattern*SIZEPATINFOMOD; i<((pattern*SIZEPATINFOMOD)+SIZEPATINFOMOD); i+=SIZEROWMOD)
+		for (i=0; i<SIZEPATINFOMOD; i+=SIZEROWMOD)
 		{
 			/* Percorre os 4 Canais da respetiva Row */
 			x=0;
 			for(j=0; j<SIZEROWMOD; j+=4)
 			{
 				
-				hi=(patinfo[i+j+0] & 0xF0);
-				lo=(patinfo[i+j+0] & 0x0F);
+				hi=(patinfo[pattern][i+j+0] & 0xF0);
+				lo=(patinfo[pattern][i+j+0] & 0x0F);
 	
-				period[y][x]=(lo<<8)+patinfo[i+j+1];		/* Frequencia */
+				period[y][x]=(lo<<8)+patinfo[pattern][i+j+1];		/* Frequencia */
 		
-				lo=(patinfo[i+j+2] & 0xF0)>>4;				/* Sample */
+				lo=(patinfo[pattern][i+j+2] & 0xF0)>>4;				/* Sample */
 				samplenum[y][x]=hi+lo;
 	
-				efectnum[y][x]=(patinfo[i+j+2] & 0x0F);		/* Número do Efeito */
-				efectpar[y][x]=patinfo[i+j+3];				/* Parâmetro do Efeito */
+				efectnum[y][x]=(patinfo[pattern][i+j+2] & 0x0F);		/* Número do Efeito */
+				efectpar[y][x]=patinfo[pattern][i+j+3];				/* Parâmetro do Efeito */
 				
 				
 				/* Percorre todos os Canais FM */
@@ -3330,14 +3412,14 @@ void convertmodfm(void)
 						/* Verifica se o Sample tem um Instrumento FM Atribuído */
 						if (saminstfm[0][fmsam-1]!=128)
 						{
-							patinfofm[h+p*2]=(fmefect<<6)+(oitavafm<<4)+freqfm;
-							if (fmefect==1) patinfofm[h+p*2+1]=fmfectpar;
-							else patinfofm[h+p*2+1]=(fmfectpar<<5)+fmsam;
+							patinfofm[pattern][h+p*2]=(fmefect<<6)+(oitavafm<<4)+freqfm;
+							if (fmefect==1) patinfofm[pattern][h+p*2+1]=fmfectpar;
+							else patinfofm[pattern][h+p*2+1]=(fmfectpar<<5)+fmsam;
 						}
 						else
 						{
-							patinfofm[h+p*2]=0;
-							patinfofm[h+p*2+1]=0;
+							patinfofm[pattern][h+p*2]=0;
+							patinfofm[pattern][h+p*2+1]=0;
 						}
 					}
 				}
@@ -3505,20 +3587,20 @@ void carregapatfm(void)
 	cprintf("Position - %d , Pattern - %d  \n\n",position,pattern);
 
 	y=0;
-	for (i=pattern*SIZEPATINFOFM; i<((pattern*SIZEPATINFOFM)+SIZEPATINFOFM); i+=SIZEROWFM)
+	for (i=0; i<SIZEPATINFOFM; i+=SIZEROWFM)
 	{
 		x=0;
 		for(j=0; j<SIZEROWFM; j+=2)
 		{
 			
 			/* Byte 0 - Frequência, Oitava e Número do Efeito */
-			fmefectnum[y][x]=(patinfofm[i+j+0] & 0xC0)>>6;
-			fmoct[y][x]=(patinfofm[i+j+0] & 0x30)>>4;
-			fmfreq[y][x]=(patinfofm[i+j+0] & 0X0F);
+			fmefectnum[y][x]=(patinfofm[pattern][i+j+0] & 0xC0)>>6;
+			fmoct[y][x]=(patinfofm[pattern][i+j+0] & 0x30)>>4;
+			fmfreq[y][x]=(patinfofm[pattern][i+j+0] & 0X0F);
 			
 			/* Byte 1 - Valor do Efeito e Número do Sample */
-			hi=(patinfofm[i+j+1] & 0xE0)>>5;
-			lo=(patinfofm[i+j+1] & 0X1F);
+			hi=(patinfofm[pattern][i+j+1] & 0xE0)>>5;
+			lo=(patinfofm[pattern][i+j+1] & 0X1F);
 			
 			switch (fmefectnum[y][x])
 			{
@@ -4300,37 +4382,40 @@ void convertmodsa(void)
 	
 	unsigned int i,j;
 	int x,y;
-	unsigned int p,h;
+	unsigned int p,h;	
 	
 	unsigned char saefect,safectpar,sasam;
 	
-	memset(patinfosa,0,SIZEPATINFOSA*maxpat);
-	
-	h=0;
+	for (i=0; i<maxpat; i++)
+	{
+		memset(patinfosa[i],0,SIZEPATINFOSA);
+	}
+		
 	/* Percorre por todas as Patterns */
 	for (pattern=0; pattern<maxpat; pattern++)
 	{
 		
 		/* Percorre as 64 Rows da respetiva Pattern */
+		h=0;
 		y=0;
-		for (i=pattern*SIZEPATINFOMOD; i<((pattern*SIZEPATINFOMOD)+SIZEPATINFOMOD); i+=SIZEROWMOD)
+		for (i=0; i<SIZEPATINFOMOD; i+=SIZEROWMOD)
 		{
 			/* Percorre os 4 Canais da respetiva Row */
 			x=0;
 			for(j=0; j<SIZEROWMOD; j+=4)
 			{
 				
-				hi=(patinfo[i+j+0] & 0xF0);
-				lo=(patinfo[i+j+0] & 0x0F);
+				hi=(patinfo[pattern][i+j+0] & 0xF0);
+				lo=(patinfo[pattern][i+j+0] & 0x0F);
 	
-				period[y][x]=(lo<<8)+patinfo[i+j+1];		/* Frequencia */
+				period[y][x]=(lo<<8)+patinfo[pattern][i+j+1];		/* Frequencia */
 				stpcpy(nota[y][x],convfrnt(period[y][x]));
 		
-				lo=(patinfo[i+j+2] & 0xF0)>>4;				/* Sample */
+				lo=(patinfo[pattern][i+j+2] & 0xF0)>>4;				/* Sample */
 				samplenum[y][x]=hi+lo;
 	
-				efectnum[y][x]=(patinfo[i+j+2] & 0x0F);		/* Número do Efeito */
-				efectpar[y][x]=patinfo[i+j+3];				/* Parâmetro do Efeito */
+				efectnum[y][x]=(patinfo[pattern][i+j+2] & 0x0F);		/* Número do Efeito */
+				efectpar[y][x]=patinfo[pattern][i+j+3];				/* Parâmetro do Efeito */
 								
 				/* Percorre todos os Canais SAA1099 */
 				for (p=0; p<SAANUNCANAIS; p++)
@@ -4370,14 +4455,14 @@ void convertmodsa(void)
 						/* Verifica se o Sample tem um Instrumento SAA1099 Atribuído */
 						if (saminstsa[0][sasam-1]!=128)
 						{
-							patinfosa[h+p*2]=(saefect<<6)+(oitavasacnv<<4)+freqsacnv;
-							if (saefect==1) patinfosa[h+p*2+1]=safectpar;
-							else patinfosa[h+p*2+1]=(safectpar<<5)+sasam;
+							patinfosa[pattern][h+p*2]=(saefect<<6)+(oitavasacnv<<4)+freqsacnv;
+							if (saefect==1) patinfosa[pattern][h+p*2+1]=safectpar;
+							else patinfosa[pattern][h+p*2+1]=(safectpar<<5)+sasam;
 						}
 						else
 						{
-							patinfosa[h+p*2]=0;
-							patinfosa[h+p*2+1]=0;
+							patinfosa[pattern][h+p*2]=0;
+							patinfosa[pattern][h+p*2+1]=0;
 						}
 					}
 				}
@@ -4541,20 +4626,20 @@ void carregapatsa(void)
 	cprintf("Position - %d , Pattern - %d  \n\n",position,pattern);
 
 	y=0;
-	for (i=pattern*SIZEPATINFOSA; i<((pattern*SIZEPATINFOSA)+SIZEPATINFOSA); i+=SIZEROWSA)
+	for (i=0; i<SIZEPATINFOSA; i+=SIZEROWSA)
 	{
 		x=0;
 		for(j=0; j<SIZEROWSA; j+=2)
 		{
 			
 			/* Byte 0 - Frequência, Oitava e Número do Efeito */
-			saefectnum[y][x]=(patinfosa[i+j+0] & 0xC0)>>6;
-			saoct[y][x]=(patinfosa[i+j+0] & 0x30)>>4;
-			safreq[y][x]=(patinfosa[i+j+0] & 0X0F);
+			saefectnum[y][x]=(patinfosa[pattern][i+j+0] & 0xC0)>>6;
+			saoct[y][x]=(patinfosa[pattern][i+j+0] & 0x30)>>4;
+			safreq[y][x]=(patinfosa[pattern][i+j+0] & 0X0F);
 			
 			/* Byte 1 - Valor do Efeito e Número do Sample */
-			hi=(patinfosa[i+j+1] & 0xE0)>>5;
-			lo=(patinfosa[i+j+1] & 0X1F);
+			hi=(patinfosa[pattern][i+j+1] & 0xE0)>>5;
+			lo=(patinfosa[pattern][i+j+1] & 0X1F);
 			
 			switch (saefectnum[y][x])
 			{
@@ -5329,16 +5414,19 @@ void convertmoday(void)
 	
 	unsigned char ayefect,ayfectpar,aysam;
 	
-	memset(patinfoay,0,SIZEPATINFOAY*maxpat);
+	for (i=0; i<maxpat; i++)
+	{
+		memset(patinfoay[i],0,SIZEPATINFOAY);
+	}
 		
-	h=0;
 	/* Percorre por todas as Patterns */
 	for (pattern=0; pattern<maxpat; pattern++)
 	{
 		
 		/* Percorre as 64 Rows da respetiva Pattern */
+		h=0;
 		y=0;
-		for (i=pattern*SIZEPATINFOMOD; i<((pattern*SIZEPATINFOMOD)+SIZEPATINFOMOD); i+=SIZEROWMOD)
+		for (i=0; i<SIZEPATINFOMOD; i+=SIZEROWMOD)
 		{
 			/* Percorre os 4 Canais da respetiva Row */
 			x=0;
@@ -5347,17 +5435,17 @@ void convertmoday(void)
 			for(j=0; j<SIZEROWMOD; j+=4)
 			{
 						
-				hi=(patinfo[i+j+0] & 0xF0);
-				lo=(patinfo[i+j+0] & 0x0F);
+				hi=(patinfo[pattern][i+j+0] & 0xF0);
+				lo=(patinfo[pattern][i+j+0] & 0x0F);
 	
-				period[y][x]=(lo<<8)+patinfo[i+j+1];		/* Frequencia */
+				period[y][x]=(lo<<8)+patinfo[pattern][i+j+1];		/* Frequencia */
 				stpcpy(nota[y][x],convfrnt(period[y][x]));
 		
-				lo=(patinfo[i+j+2] & 0xF0)>>4;				/* Sample */
+				lo=(patinfo[pattern][i+j+2] & 0xF0)>>4;				/* Sample */
 				samplenum[y][x]=hi+lo;
 	
-				efectnum[y][x]=(patinfo[i+j+2] & 0x0F);		/* Número do Efeito */
-				efectpar[y][x]=patinfo[i+j+3];				/* Parâmetro do Efeito */
+				efectnum[y][x]=(patinfo[pattern][i+j+2] & 0x0F);		/* Número do Efeito */
+				efectpar[y][x]=patinfo[pattern][i+j+3];				/* Parâmetro do Efeito */
 				
 				
 				/* Percorre todos os Canais AY-3-8912 */
@@ -5396,29 +5484,29 @@ void convertmoday(void)
 							/* Byte 0,1,2 */
 							hi=(aysam & 0x0C)>>2;
 							lo=(aysam & 0x03);
-							patinfoay[h+p]=(lo<<6)+(oitavaaycnv<<4)+freqaycnv;
+							patinfoay[pattern][h+p]=(lo<<6)+(oitavaaycnv<<4)+freqaycnv;
 													
 							/* Byte 3 */
 							switch (p)
 							{
 								case 0:
 								{
-									hic=(patinfoay[h+3] & 0x3F)>>2;
-									patinfoay[h+3]=(hi<<6)+(hic<<2)+ayefect;
+									hic=(patinfoay[pattern][h+3] & 0x3F)>>2;
+									patinfoay[pattern][h+3]=(hi<<6)+(hic<<2)+ayefect;
 									break;
 								}
 								case 1: 
 								{
-									hic=(patinfoay[h+3])>>2;									
+									hic=(patinfoay[pattern][h+3])>>2;									
 									loc=(hic & 0x03);									
 									hic=hic>>4;									
-									patinfoay[h+3]=(hic<<6)+(hi<<4)+(loc<<2)+ayefect;
+									patinfoay[pattern][h+3]=(hic<<6)+(hi<<4)+(loc<<2)+ayefect;
 									break;
 								}
 								case 2: 
 								{
-									hic=(patinfoay[h+3] & 0xF0);
-									patinfoay[h+3]=hic+(hi<<2)+ayefect;								
+									hic=(patinfoay[pattern][h+3] & 0xF0);
+									patinfoay[pattern][h+3]=hic+(hi<<2)+ayefect;								
 									break;
 								}
 							}
@@ -5426,14 +5514,14 @@ void convertmoday(void)
 						}
 						else
 						{
-							patinfoay[h+p]=0;
-						//	patinfoay[h+3]=0;
+							patinfoay[pattern][h+p]=0;
+						//	patinfoay[pattern][h+3]=0;
 						}
 					}
 					
 				}
 				
-				if (ayefect!=0) patinfoay[h+3]=ayfectpar*2+ayefect;
+				if (ayefect!=0) patinfoay[pattern][h+3]=ayfectpar*2+ayefect;
 				x++;
 			}
 			y++;
@@ -5589,32 +5677,32 @@ void carregapatay(void)
 	cprintf("Position - %d , Pattern - %d  \n\n",position,pattern);
 
 	y=0;
-	for (i=pattern*SIZEPATINFOAY; i<((pattern*SIZEPATINFOAY)+SIZEPATINFOAY); i+=SIZEROWAY)
+	for (i=0; i<SIZEPATINFOAY; i+=SIZEROWAY)
 	{
 		x=0;
 		for(j=0; j<AYNUNCANAIS; j++)
 		{
 			
 			/* Byte 0,1,2 - Frequência, Oitava e Low Número do Instrumento */
-			aysamplenum[y][x]=(patinfoay[i+j+0] & 0xC0)>>6;
-			ayoct[y][x]=(patinfoay[i+j+0] & 0x30)>>4;
-			ayfreq[y][x]=(patinfoay[i+j+0] & 0X0F);		
+			aysamplenum[y][x]=(patinfoay[pattern][i+j+0] & 0xC0)>>6;
+			ayoct[y][x]=(patinfoay[pattern][i+j+0] & 0x30)>>4;
+			ayfreq[y][x]=(patinfoay[pattern][i+j+0] & 0X0F);		
 			
 			/* Byte 3 - Hi Número do Instrumento e Número do Efeito */
 			switch (j)
 			{
-				case 0:hi=((patinfoay[i+3] & 0xC0)>>6);break;
-				case 1:hi=((patinfoay[i+3] & 0x30)>>4);break;
-				case 2:hi=((patinfoay[i+3] & 0x0C)>>2);break;
+				case 0:hi=((patinfoay[pattern][i+3] & 0xC0)>>6);break;
+				case 1:hi=((patinfoay[pattern][i+3] & 0x30)>>4);break;
+				case 2:hi=((patinfoay[pattern][i+3] & 0x0C)>>2);break;
 			}
 			
 			aysamplenum[y][x]=(hi<<2)+aysamplenum[y][x];
-			ayefectnum[y][x]=(patinfoay[i+3] & 0X03);
+			ayefectnum[y][x]=(patinfoay[pattern][i+3] & 0X03);
 		
 			if (ayefectnum[y][x] & 1)
 			{
 				ayefectnum[y][x]=1;
-				ayefectpar[y][x]=(patinfoay[i+3]>>1);
+				ayefectpar[y][x]=(patinfoay[pattern][i+3]>>1);
 			}
 		
 			x++;
@@ -6660,7 +6748,7 @@ unsigned char togglebit(unsigned char n,unsigned char k)
 void splitfiles(void)
 {
 
-	int i;
+	int i;	
 	
 	char nomefile[9];
 	
@@ -6674,6 +6762,8 @@ void splitfiles(void)
 	char extstay[5]=".ays\0";
 	
 	char extayplr[5]=".tap\0";
+	
+	printf("AQUI 1!\n");
 	
 	/* Saca o nome do Ficheiro do MOD retirando-lhe a Extensão */
 	for(i=0; i<strlen(nomefilemod)-4; i++) nomefile[i]=nomefilemod[i];
@@ -6702,6 +6792,8 @@ void splitfiles(void)
 	strcat(nomefileay,extay);
 	strcat(nomefilestsay,extstay);
 	strcat(nomefileayplr,extayplr);
+	
+	printf("AQUI 2!\n");
 	
 }
 
