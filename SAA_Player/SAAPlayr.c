@@ -1,5 +1,5 @@
 /*
-/*         SAA Player 1.6
+/*         SAA Player 1.7
 /*
 /*  Leitor de Músicas Philips SAA1099
 /*  CMS Card/Game Blaster, Sam Coupé
@@ -101,7 +101,7 @@ unsigned char row;
 unsigned char oitavasa[SAANUNCANAIS];
 unsigned char canalinstsa[SAANUNCANAIS];
 unsigned char volumesa[SAANUNCANAIS];
-unsigned char *patinfosa;
+unsigned char **patinfosa;
 unsigned char freqenbsa=0;
 unsigned char noiseenbsa=0;
 int factorsa=3;
@@ -208,9 +208,9 @@ void screenopen(void)
 
 	cprintf("\r\n");	
 	textcolor(11);
-	cprintf(" SAA Player 1.6 - ");
+	cprintf(" SAA Player 1.7 - ");
 	textcolor(10);
-	cprintf(" (C) 2024 Penisoft / MadAxe\r\n");
+	cprintf(" (C) 2026 Penisoft / MadAxe\r\n");
 	
 	textcolor(7);
 	
@@ -219,8 +219,14 @@ void screenopen(void)
 /* Volta para o MS-Dos */
 void screenclose(void)
 {
+	
+	int i;
 
 	/* Liberta a Memória Alocada */
+	for (i=0; i<cabfilesa.maxpat; i++)
+	{
+		free(patinfosa[i]);
+	}	
 	free(patinfosa);
 	
 	resetsa();
@@ -230,9 +236,9 @@ void screenclose(void)
 	clrscr();	
 	
 	textcolor(11);
-	cprintf("SAA Player 1.6\r\n");
+	cprintf("SAA Player 1.7\r\n");
 	textcolor(10);
-	cprintf("(C) 2024 Penisoft / MadAxe\r\n");
+	cprintf("(C) 2026 Penisoft / MadAxe\r\n");
 	
 	_setcursortype(_NORMALCURSOR);
 	
@@ -601,7 +607,7 @@ int lemusicasa(void)
 	}
 	
 	/* Aloca Memória para as Patterns SAA1099 */
-	patinfosa=(char*)calloc(SIZEPATINFOSA*cabfilesa.maxpat,sizeof(char));
+	patinfosa=(unsigned char**)calloc(cabfilesa.maxpat,sizeof(char*));
 	if (patinfosa==NULL)
 	{
 		sprintf(txtsts,"Erro ao Alocar Memoria - Patterns SAA!\0");
@@ -609,12 +615,26 @@ int lemusicasa(void)
 		return(3);
 	}
 	
-	/* Informação das Patterns SAA1099 */
-	if (fread(patinfosa,SIZEPATINFOSA*cabfilesa.maxpat,1,fp)==0)
+	for (i=0; i<cabfilesa.maxpat; i++)
 	{
-		sprintf(txtsts,"Erro ao Ler Musica SAA1099!\0");
-		fclose(fp);
-		return(2);
+		patinfosa[i]=(char*)calloc(SIZEPATINFOSA, sizeof(char));
+		if (patinfosa[i] == NULL)
+		{
+			sprintf(txtsts,"Erro ao Alocar Memoria - Pattern SAA!\0");
+			fclose(fp);
+			return(3);
+		}
+	}
+	
+	/* Informação das Patterns SAA1099 */
+	for (i=0; i<cabfilesa.maxpat; i++)
+	{	
+		if (fread(patinfosa[i],SIZEPATINFOSA,1,fp)==0)
+		{
+			sprintf(txtsts,"Erro ao Ler Musica SAA1099!\0");
+			fclose(fp);
+			return(2);
+		}
 	}
 	
 	/* Informação dos Instrumentos SAA1099 */
@@ -651,20 +671,20 @@ void carregapatsa(void)
 	py=0;
 	
 	y=0;
-	for (i=pattern*SIZEPATINFOSA; i<((pattern*SIZEPATINFOSA)+SIZEPATINFOSA); i+=SIZEROWSA)
+	for (i=0; i<SIZEPATINFOSA; i+=SIZEROWSA)
 	{
 		x=0;
 		for(j=0; j<SIZEROWSA; j+=2)
 		{
 			
 			/* Byte 0 - Frequência, Oitava e Número do Efeito */
-			saefectnum[y][x]=(patinfosa[i+j+0] & 0xC0)>>6;
-			saoct[y][x]=(patinfosa[i+j+0] & 0x30)>>4;
-			safreq[y][x]=(patinfosa[i+j+0] & 0X0F);
+			saefectnum[y][x]=(patinfosa[pattern][i+j+0] & 0xC0)>>6;
+			saoct[y][x]=(patinfosa[pattern][i+j+0] & 0x30)>>4;
+			safreq[y][x]=(patinfosa[pattern][i+j+0] & 0X0F);
 			
 			/* Byte 1 - Valor do Efeito e Número do Sample */
-			hi=(patinfosa[i+j+1] & 0xE0)>>5;
-			lo=(patinfosa[i+j+1] & 0X1F);
+			hi=(patinfosa[pattern][i+j+1] & 0xE0)>>5;
+			lo=(patinfosa[pattern][i+j+1] & 0X1F);
 			
 			switch (saefectnum[y][x])
 			{
