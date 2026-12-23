@@ -1,10 +1,10 @@
 /*
-/*        FM Player 1.6
-/*
+/*        FM Player 1.7
+/*		 
 /*      Leitor de Músicas FM
 /*    AdLib / Sound Blaster Pro
-/*  
-/*  Para compilar: tcc -ml FMPlayer.c
+/*	
+/*  Para compilar: tcc -ml FMPlayer.c 
 /*
 */
 
@@ -112,7 +112,7 @@ unsigned char row;
 unsigned char oitavafm;
 unsigned char freqfm;
 unsigned char volfm;
-unsigned char *patinfofm;
+unsigned char **patinfofm;
 
 /* Informação das Rows FM*/
 unsigned char fmefectnum[64][FMNUNCANAIS];
@@ -212,9 +212,9 @@ void screenopen(void)
 
 	cprintf("\r\n");	
 	textcolor(11);
-	cprintf(" FM Player 1.6 - ");
+	cprintf(" FM Player 1.7 - ");
 	textcolor(10);
-	cprintf(" (C) 2024 Penisoft / MadAxe\r\n");
+	cprintf(" (C) 2026 Penisoft / MadAxe\r\n");
 	
 	textcolor(7);
 	
@@ -224,7 +224,13 @@ void screenopen(void)
 void screenclose(void)
 {
 
+	int i;
+	
 	/* Liberta a Memória Alocada */
+	for (i=0; i<cabfilefm.maxpat; i++)
+	{
+		free(patinfofm[i]);
+	}	
 	free(patinfofm);
 	
 	if (cardtype==0) resetfm();
@@ -235,9 +241,9 @@ void screenclose(void)
 	clrscr();	
 	
 	textcolor(11);
-	cprintf("FM Player 1.6\r\n");
+	cprintf("FM Player 1.7\r\n");
 	textcolor(10);
-	cprintf("(C) 2024 Penisoft / MadAxe\r\n");
+	cprintf("(C) 2026 Penisoft / MadAxe\r\n");
 	
 	_setcursortype(_NORMALCURSOR);
 	
@@ -303,8 +309,7 @@ void mainmenu(void)
 
 /* Imprime dados da Música FM */
 void printdados(void)
-{
-	
+{	
 
 	cprintf("\r\n");
 	textcolor(14);
@@ -631,7 +636,7 @@ int lemusicafm(void)
 	}
 	
 	/* Aloca Memória para as Patterns FM */
-	patinfofm=(char*)calloc(SIZEPATINFOFM*cabfilefm.maxpat,sizeof(char));
+	patinfofm=(unsigned char**)calloc(cabfilefm.maxpat,sizeof(char*));
 	if (patinfofm==NULL)
 	{
 		sprintf(txtsts,"Erro ao Alocar Memoria - Patterns FM!\0");
@@ -639,12 +644,26 @@ int lemusicafm(void)
 		return(3);
 	}
 	
-	/* Informação das Patterns FM */
-	if (fread(patinfofm,SIZEPATINFOFM*cabfilefm.maxpat,1,fp)==0)
+	for (i=0; i<cabfilefm.maxpat; i++)
 	{
-		sprintf(txtsts,"Erro ao Ler Musica FM!\0");
-		fclose(fp);
-		return(2);
+		patinfofm[i]=(char*)calloc(SIZEPATINFOFM, sizeof(char));
+		if (patinfofm[i] == NULL)
+		{
+			sprintf(txtsts,"Erro ao Alocar Memoria - Pattern FM!\0");
+			fclose(fp);
+			return(3);
+		}
+	}
+	
+	/* Informação das Patterns FM */
+	for (i=0; i<cabfilefm.maxpat; i++)
+	{	
+		if (fread(patinfofm[i],SIZEPATINFOFM,1,fp)==0)
+		{
+			sprintf(txtsts,"Erro ao Ler Musica FM!\0");
+			fclose(fp);
+			return(2);
+		}
 	}
 	
 	/* Informação dos Instrumentos FM */
@@ -681,20 +700,20 @@ void carregapatfm(void)
 	py=0;
 	
 	y=0;
-	for (i=pattern*SIZEPATINFOFM; i<((pattern*SIZEPATINFOFM)+SIZEPATINFOFM); i+=SIZEROWFM)
+	for (i=0; i<SIZEPATINFOFM; i+=SIZEROWFM)
 	{
 		x=0;
 		for(j=0; j<SIZEROWFM; j+=2)
 		{
 			
 			/* Byte 0 - Frequência, Oitava e Número do Efeito */
-			fmefectnum[y][x]=(patinfofm[i+j+0] & 0xC0)>>6;
-			fmoct[y][x]=(patinfofm[i+j+0] & 0x30)>>4;
-			fmfreq[y][x]=(patinfofm[i+j+0] & 0X0F);
+			fmefectnum[y][x]=(patinfofm[pattern][i+j+0] & 0xC0)>>6;
+			fmoct[y][x]=(patinfofm[pattern][i+j+0] & 0x30)>>4;
+			fmfreq[y][x]=(patinfofm[pattern][i+j+0] & 0X0F);
 			
 			/* Byte 1 - Valor do Efeito e Número do Sample */
-			hi=(patinfofm[i+j+1] & 0xE0)>>5;
-			lo=(patinfofm[i+j+1] & 0X1F);
+			hi=(patinfofm[pattern][i+j+1] & 0xE0)>>5;
+			lo=(patinfofm[pattern][i+j+1] & 0X1F);
 			
 			switch (fmefectnum[y][x])
 			{
